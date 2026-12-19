@@ -1,6 +1,6 @@
 module github.com/gochik/chik
 
-go 1.20
+go 1.26
 
 require (
 	github.com/PaesslerAG/gval v1.1.2
