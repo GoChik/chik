@@ -78,12 +78,13 @@ func (s *StatusHolder) Get() interface{} {
 }
 
 // Set stores the status and emits it if it is changed
-func (s *StatusHolder) Set(status interface{}, controller *Controller) {
+func (s *StatusHolder) Set(status interface{}, controller *Controller) bool {
 	if reflect.DeepEqual(s.status, status) {
-		return
+		return false
 	}
 	s.status = status
 	s.emitStatusChanged(controller)
+	return true
 }
 
 // Edit the current status via editFunction
