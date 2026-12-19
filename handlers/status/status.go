@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gochik/chik"
+	"github.com/gochik/chik/message"
 	"github.com/gochik/chik/types"
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
@@ -26,9 +27,9 @@ type handler struct {
 }
 
 type StatusCommand struct {
-	Action types.Action `json:",int"`
-	Query  string       `json:",omitempty"`
-	Value  interface{}  `json:",omitempty"`
+	Action types.Action
+	Query  string      `json:",omitempty"`
+	Value  interface{} `json:",omitempty"`
 }
 
 // New creates a new status handler
@@ -61,7 +62,7 @@ func (h *handler) getStatus(query string) types.Status {
 	return map[string]interface{}{query: val}
 }
 
-func (h *handler) HandleMessage(message *chik.Message, remote *chik.Controller) error {
+func (h *handler) HandleMessage(message *message.Message, remote *chik.Controller) error {
 	switch message.Command().Type {
 	case types.StatusCommandType:
 		var content StatusCommand
@@ -72,26 +73,25 @@ func (h *handler) HandleMessage(message *chik.Message, remote *chik.Controller) 
 		}
 
 		if content.Action == types.SET &&
-			message.SenderUUID() != chik.LoopbackID &&
-			message.SenderUUID() != remote.ID {
-			logger.Info().Msgf("Subscribing %v to %v", message.SenderUUID(), content.Query)
-			current := h.subscribers[message.SenderUUID()]
+			message.Sender() != chik.LoopbackID &&
+			message.Sender() != remote.ID {
+			logger.Info().Msgf("Subscribing %v to %v", message.Sender(), content.Query)
+			current := h.subscribers[message.Sender()]
 			if current.listeners == nil {
 				current.listeners = make(map[string]set, 1)
 			}
 			current.listeners[content.Query] = set{}
 			current.lastConact = time.Now()
-			h.subscribers[message.SenderUUID()] = current
+			h.subscribers[message.Sender()] = current
 		}
 
 		remote.Reply(message, types.StatusNotificationCommandType, h.getStatus(content.Query))
 
 	case types.StatusUpdateCommandType:
-		logger.Debug().Msgf("Status update received: %v", message)
 		var status types.Status
 		err := json.Unmarshal(message.Command().Data, &status)
 		if err != nil {
-			logger.Warn().Msgf("Failed to decode Status update: %v", err)
+			logger.Err(err).Msg("Failed to decode Status update")
 			return nil
 		}
 
@@ -100,7 +100,7 @@ func (h *handler) HandleMessage(message *chik.Message, remote *chik.Controller) 
 		for k, v := range status {
 			h.currentStatus[k] = v
 			for id, data := range h.subscribers {
-				if time.Now().Sub(data.lastConact) > 10*time.Minute {
+				if time.Since(data.lastConact) > 10*time.Minute {
 					inactiveSubscribers = append(inactiveSubscribers, id)
 				}
 				_, exists := data.listeners[k]

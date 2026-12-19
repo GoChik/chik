@@ -1,4 +1,4 @@
-package chik
+package message
 
 import (
 	"bytes"
@@ -19,7 +19,7 @@ type Message struct {
 }
 
 // NewMessage creates a new message
-func NewMessage(receiver uuid.UUID, command *types.Command) *Message {
+func New(receiver uuid.UUID, command *types.Command) *Message {
 	return &Message{
 		sender:   uuid.Nil,
 		receiver: receiver,
@@ -27,8 +27,8 @@ func NewMessage(receiver uuid.UUID, command *types.Command) *Message {
 	}
 }
 
-// ParseMessage handles incoming data and creates a Message object
-func ParseMessage(reader io.Reader) (*Message, error) {
+// Decode handles incoming data and creates a Message object
+func Decode(reader io.Reader) (*Message, error) {
 	message := Message{}
 	var length uint32
 	err := binary.Read(reader, binary.BigEndian, &length)
@@ -68,13 +68,17 @@ func ParseMessage(reader io.Reader) (*Message, error) {
 }
 
 // SenderUUID returns the sender identity
-func (m *Message) SenderUUID() uuid.UUID {
+func (m *Message) Sender() uuid.UUID {
 	return m.sender
 }
 
-// ReceiverUUID returns the receiver identity
-func (m *Message) ReceiverUUID() (uuid.UUID, error) {
-	return m.receiver, nil
+func (m *Message) SetSender(sender uuid.UUID) {
+	m.sender = sender
+}
+
+// Receiver returns the receiver identity
+func (m *Message) Receiver() uuid.UUID {
+	return m.receiver
 }
 
 // Command returns message content as a Command object
@@ -82,8 +86,8 @@ func (m *Message) Command() *types.Command {
 	return m.command
 }
 
-// Bytes returns the binary rapresentation of the message
-func (m *Message) Bytes() ([]byte, error) {
+// Encode returns the binary rapresentation of the message
+func (m *Message) Encode() ([]byte, error) {
 	data, err := json.Marshal(m.command)
 	if err != nil {
 		return []byte{}, err
@@ -110,16 +114,12 @@ func Equal(v1, v2 *Message) bool {
 			return false
 		}
 
-		if !reflect.DeepEqual(v1.command, v2.command) {
-			return false
-		}
-
-		return true
+		return reflect.DeepEqual(v1.command, v2.command)
 	}
 
 	return v1 == v2
 }
 
 func (m Message) String() string {
-	return fmt.Sprintf("{%v, %v, %v}", m.sender, m.receiver, m.command)
+	return fmt.Sprintf("%v -> %v: %v", m.sender, m.receiver, m.command)
 }
