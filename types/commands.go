@@ -86,7 +86,7 @@ func (c *Command) String() string {
 }
 
 // NewCommand creates a command given a type and his content
-func NewCommand(t CommandType, data interface{}) *Command {
+func NewCommand(t CommandType, data any) *Command {
 	body, err := json.Marshal(data)
 	if err != nil {
 		log.Error().Msgf("Cannot compose command: %v", err)

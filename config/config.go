@@ -127,7 +127,7 @@ func Get(key string) interface{} {
 }
 
 // GetStruct populates data of the given struct with config file content
-func GetStruct(key string, output interface{}, hooks ...mapstructure.DecodeHookFunc) error {
+func GetStruct(key string, output any, hooks ...mapstructure.DecodeHookFunc) error {
 	data := Get(key)
 	if data == nil {
 		return fmt.Errorf("config file: missing %s", key)
