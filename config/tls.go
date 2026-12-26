@@ -80,11 +80,25 @@ func TLSConfig(ctx context.Context, token string) (*tls.Config, error) {
 
 	return &tls.Config{
 		RootCAs:              client.GetRootCAs(),
-		InsecureSkipVerify:   false,
 		ClientCAs:            client.GetRootCAs(),
 		GetClientCertificate: renewer.GetClientCertificate,
 		GetCertificate:       renewer.GetCertificate,
 		ClientAuth:           tls.RequireAndVerifyClientCert,
+		InsecureSkipVerify:   true,
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			opts := x509.VerifyOptions{
+				Roots:         client.GetRootCAs(),
+				Intermediates: x509.NewCertPool(),
+				// Do NOT set DNSName: hostname verification is skipped
+			}
+
+			for _, cert := range cs.PeerCertificates[1:] {
+				opts.Intermediates.AddCert(cert)
+			}
+
+			_, err := cs.PeerCertificates[0].Verify(opts)
+			return err
+		},
 	}, nil
 }
 
@@ -180,8 +194,22 @@ func getRenewFunction(ctx context.Context, claims tokenClaims) func() (*tls.Cert
 			ExpectContinueTimeout: 1 * time.Second,
 			TLSClientConfig: &tls.Config{
 				RootCAs:            client.GetRootCAs(),
-				InsecureSkipVerify: false,
-				Certificates:       []tls.Certificate{cert},
+				InsecureSkipVerify: true,
+				VerifyConnection: func(cs tls.ConnectionState) error {
+					opts := x509.VerifyOptions{
+						Roots:         client.GetRootCAs(),
+						Intermediates: x509.NewCertPool(),
+						// Do NOT set DNSName: hostname verification is skipped
+					}
+
+					for _, cert := range cs.PeerCertificates[1:] {
+						opts.Intermediates.AddCert(cert)
+					}
+
+					_, err := cs.PeerCertificates[0].Verify(opts)
+					return err
+				},
+				Certificates: []tls.Certificate{cert},
 			},
 		}
 

@@ -30,6 +30,7 @@ func StartRouter(ctx context.Context, controller *Controller) (RouterCloser, err
 	}
 
 	conf, err := config.TLSConfig(ctx, token)
+	conf.ServerName = "chik"
 	if err != nil {
 		log.Err(err).Msgf("Failed to get TLS config")
 		return nil, err
